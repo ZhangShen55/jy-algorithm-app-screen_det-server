@@ -63,3 +63,7 @@ docker/models-encrypted/*
 # Large model backups (keep model/screen.pt tracked if required by repo policy)
 *.pt.bak
 *.onnx
+
+/test/error_img/
+/test/ok_img/
+/test/tilt_img/

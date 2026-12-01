@@ -38,7 +38,7 @@ docker/
 构建命令统一为：
 
 ```bash
-docker build -f docker/Dockerfile -t jy-algorithm-app-screen-det-server:<version> .
+docker build -f docker/Dockerfile -t screen_det:<version> .
 ```
 
 ## Cython 源码保护
@@ -98,7 +98,7 @@ docker run --rm \
   -p 8880:8880 \
   -v "$PWD/config.toml:/app/config.toml:ro" \
   -v "$PWD/docker/models-encrypted:/run/screen-det/models-encrypted:ro" \
-  jy-algorithm-app-screen-det-server:<version>
+  screen_det:<version>
 ```
 
 生产 `config.toml` 启用模型保护，并将加密目录和密钥路径指向容器内挂载路径。服务 ready 后，运维可以删除宿主机 `docker/models-encrypted/` 中的加密模型和密钥，当前容器依靠内存中的模型继续推理。

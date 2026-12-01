@@ -1,17 +1,30 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import toml
 
 from app.core.model_protection import ModelProtectionConfig
-
+from packages.operator_registry_client import (
+    OperatorDeploymentSettings,
+    load_operator_deployment_settings,
+)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-CONFIG_PATH = BASE_DIR / "config.toml"
+
+
+def _resolve_config_path() -> Path:
+    configured_path = Path(os.environ.get("CONFIG_PATH", "config.toml"))
+    if configured_path.is_absolute():
+        return configured_path
+    return BASE_DIR / configured_path
+
+
+CONFIG_PATH = _resolve_config_path()
 
 
 @dataclass(frozen=True)
@@ -52,15 +65,17 @@ class DetectionConfig:
 @dataclass(frozen=True)
 class LoggingConfig:
     level: str = "INFO"
-    log_dir: str = "logs"
-    access_log: str = "access.log"
-    app_log: str = "app.log"
-    max_bytes: int = 10 * 1024 * 1024
-    backup_count: int = 10
+    directory: str = "logs"
+    file_name: str = "application.log"
+    max_file_size_mib: int = 100
+    retention_days: int = 7
+    stdout_enabled: bool = True
+    file_enabled: bool = True
 
 
 @dataclass(frozen=True)
 class RuntimeConfig:
+    require_gpu: bool = False
     max_image_bytes: int = 10 * 1024 * 1024
 
 
@@ -127,9 +142,10 @@ class Settings:
     aggregate_detection: AggregateDetectionConfig
     logging: LoggingConfig
     runtime: RuntimeConfig
+    operator_deployment: OperatorDeploymentSettings
 
 
-def _section(data: Dict[str, Any], name: str) -> Dict[str, Any]:
+def _section(data: dict[str, Any], name: str) -> dict[str, Any]:
     value = data.get(name, {})
     return value if isinstance(value, dict) else {}
 
@@ -140,7 +156,7 @@ def _normalize_kernel_size(value: int) -> int:
     return value if value % 2 == 1 else value + 1
 
 
-def _normalize_aggregate_data(data: Dict[str, Any]) -> Dict[str, Any]:
+def _normalize_aggregate_data(data: dict[str, Any]) -> dict[str, Any]:
     result = dict(data)
     if "default_modules" in result:
         result["default_modules"] = tuple(str(x) for x in result["default_modules"])
@@ -178,6 +194,10 @@ def _load_settings() -> Settings:
         ),
         logging=LoggingConfig(**_section(raw, "logging")),
         runtime=RuntimeConfig(**_section(raw, "runtime")),
+        operator_deployment=load_operator_deployment_settings(
+            CONFIG_PATH,
+            default_capacity=128,
+        ),
     )
 
 

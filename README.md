@@ -85,7 +85,7 @@
 ## 项目结构
 
 ```
-jy-algorithm-app-screen_det-server/
+screen_det/
 ├── app/
 │   ├── main.py              # FastAPI 入口、中间件、异常处理
 │   ├── api/v1/
@@ -153,7 +153,7 @@ jy-algorithm-app-screen_det-server/
 ### 1. 激活环境并安装依赖
 
 ```bash
-cd /root/workspace/jy-algorithm-app-screen_det-server
+cd /root/workspace/screen_det
 conda create -n screen_det python=3.11
 conda activate screen_det
 pip install -r requirements.txt
@@ -450,7 +450,25 @@ curl -X POST http://127.0.0.1:8880/config/reload
 
 ## 配置说明
 
-所有配置位于根目录 `config.toml`。
+所有配置默认读取项目根目录 `config.toml`。可通过环境变量 `CONFIG_PATH` 覆盖；
+绝对路径直接使用，相对路径始终以项目根目录为基准解析，与当前工作目录无关。
+
+### 平台注册与运行配置
+
+本地根配置默认不注册且允许 CPU/MPS；受控 GPU 部署使用
+`algorithm-scheduling-platform/deploy/config/operators/screen_det.gpu.toml`：
+
+| 字段 | 本地根配置 | 受控部署 | 说明 |
+| --- | --- | --- | --- |
+| `platform.registration_enabled` | `false` | `true` | 是否主动注册到调度平台 |
+| `platform.control_service_url` | `""` | `http://control-service:18100` | 注册与心跳地址 |
+| `platform.heartbeat_interval_seconds` | `5` | `5` | 心跳间隔 |
+| `platform.max_concurrent_requests` | `128` | `128` | 单实例平台请求容量 |
+| `runtime.require_gpu` | `false` | `true` | `true` 时 YOLO 必须使用可用 CUDA |
+
+Compose 继续管理实例 ID、服务 URL、注册 Token、物理 GPU/可见设备、`CONFIG_PATH`、端口和
+`UVICORN_WORKERS=1`。平台容量 `128` 不改变 `screen_detection.max_batch_size=16` 的含义；该字段
+仍只限制一次请求中的图片数量，`runtime.max_image_bytes` 仍限制单张解码图片大小。
 
 ### 应用与服务
 
@@ -569,7 +587,7 @@ max_image_bytes = 10485760   # 10MB
 
 ```bash
 docker build -f docker/Dockerfile \
-  -t jy-algorithm-app-screen_det-server:v1.0_260525 .
+  -t screen_det:v1.0_260525 .
 ```
 
 - 基础镜像：`pytorch/pytorch:2.6.0-cuda11.8-cudnn9-runtime`（含 torch+cu118）
@@ -589,7 +607,7 @@ docker run -d \
   -v /path/to/config.toml:/app/config.toml:ro \
   -v /path/to/models-encrypted:/run/screen-det/models-encrypted:ro \
   -v /path/to/logs:/app/logs \
-  jy-algorithm-app-screen_det-server:v1.0_260525
+  screen_det:v1.0_260525
 ```
 
 ### 验证
@@ -719,3 +737,7 @@ A：`POST http://<host>:8880/detect_tilt`，Body 选 raw，类型 text，直接�
 ## 许可证与联系
 
 企业内部算法服务项目；部署地址与网络策略以实际环境为准。历史文档中的路径 `detect_tilt` 与对外 IP 仅作示例，请以当前仓库与运维配置为准。
+# 日志
+
+运行日志默认写入 `logs/{instance_id}/application.log`，同时输出到 stdout；单文件上限
+100 MiB，归档保留 7 日。日志只记录请求大小、路径、耗时和状态，不记录图片字节或 Base64。

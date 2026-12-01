@@ -213,7 +213,7 @@ Expected: FAIL，旧文件仍在根目录。
 所有构建命令使用：
 
 ```bash
-docker build -f docker/Dockerfile -t jy-algorithm-app-screen-det-server:<version> .
+docker build -f docker/Dockerfile -t screen_det:<version> .
 ```
 
 部署验收脚本从`docker/`解析项目根目录并调用同目录HTTP验收脚本。

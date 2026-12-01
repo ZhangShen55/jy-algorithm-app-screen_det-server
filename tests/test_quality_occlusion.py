@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import base64
 import builtins
+from io import BytesIO
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -37,7 +39,16 @@ OPENCV_OCCLUSION_CONFIG_KEYS = {
 
 
 def image_b64(path: str) -> str:
-    return base64.b64encode((ROOT / path).read_bytes()).decode()
+    fixture = ROOT / path
+    if not fixture.is_file():
+        raise unittest.SkipTest(f"需要单独交付真实图像样例：{path}")
+    return base64.b64encode(fixture.read_bytes()).decode()
+
+
+def synthetic_image_b64() -> str:
+    buffer = BytesIO()
+    Image.new("RGB", (64, 64), (128, 128, 128)).save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode()
 
 
 class QualityAbnormalDetectionTests(unittest.TestCase):
@@ -146,6 +157,9 @@ class FakeYoloHolder:
 def yolo_settings() -> SimpleNamespace:
     return SimpleNamespace(
         runtime=SimpleNamespace(max_image_bytes=10 * 1024 * 1024),
+        operator_deployment=SimpleNamespace(
+            runtime=SimpleNamespace(require_gpu=False),
+        ),
         yolo=SimpleNamespace(device="cpu"),
         model_protection=ModelProtectionConfig(enabled=False),
         occlusion_detection=SimpleNamespace(
@@ -176,7 +190,7 @@ class YoloOcclusionDetectionTests(unittest.TestCase):
             "app.services.occlusion_detector._yolo_holder", holder, create=True
         ):
             result = detect_occlusion_from_base64(
-                image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                synthetic_image_b64(),
                 threshold=0.25,
                 area_ratio=0.2,
             )
@@ -198,7 +212,7 @@ class YoloOcclusionDetectionTests(unittest.TestCase):
         ):
             try:
                 result = detect_occlusion_from_base64(
-                    image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                    synthetic_image_b64(),
                     threshold=0.25,
                     area_ratio=0.2,
                 )
@@ -224,7 +238,7 @@ class YoloOcclusionDetectionTests(unittest.TestCase):
         ):
             try:
                 result = detect_occlusion_from_base64(
-                    image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                    synthetic_image_b64(),
                     threshold=0.25,
                     area_ratio=0.2,
                 )
@@ -247,7 +261,7 @@ class YoloOcclusionDetectionTests(unittest.TestCase):
             "app.services.occlusion_detector._yolo_holder", holder, create=True
         ):
             result = detect_occlusion_from_base64(
-                image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                synthetic_image_b64(),
                 threshold=0.25,
                 area_ratio=0.2,
             )
@@ -263,7 +277,7 @@ class YoloOcclusionDetectionTests(unittest.TestCase):
         with patch("app.services.occlusion_detector.get_settings", return_value=settings):
             with self.assertRaises(FileNotFoundError) as raised:
                 detect_occlusion_from_base64(
-                    image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                    synthetic_image_b64(),
                     threshold=0.25,
                     area_ratio=0.2,
                 )
@@ -285,7 +299,7 @@ class YoloOcclusionDetectionTests(unittest.TestCase):
         ):
             with self.assertRaises(RuntimeError) as raised:
                 detect_occlusion_from_base64(
-                    image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                    synthetic_image_b64(),
                     threshold=0.25,
                     area_ratio=0.2,
                 )
@@ -368,7 +382,7 @@ class ApiRouteTests(unittest.TestCase):
         with patch("app.api.v1.occlusion.detect_occlusion_from_base64", side_effect=fake_detect):
             response = client.post(
                 "/detect_occlusion",
-                json={"image": image_b64("test/ok_img/snapshot_计算机科学导论.png")},
+                json={"image": synthetic_image_b64()},
             )
 
         self.assertEqual(200, response.status_code)
@@ -382,7 +396,7 @@ class ApiRouteTests(unittest.TestCase):
             response = client.post(
                 "/detect_occlusion",
                 json={
-                    "image": image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                    "image": synthetic_image_b64(),
                     "threshold": 1.5,
                 },
             )
@@ -397,7 +411,7 @@ class ApiRouteTests(unittest.TestCase):
             response = client.post(
                 "/detect_occlusion",
                 json={
-                    "image": image_b64("test/ok_img/snapshot_计算机科学导论.png"),
+                    "image": synthetic_image_b64(),
                     "area_ratio": -0.1,
                 },
             )

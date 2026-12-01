@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.services.occlusion_detector import ensure_occlusion_model_loaded
 from app.services.screen_detector import ensure_screen_model_loaded
+from packages.operator_registry_client import install_operator_runtime
 
 
 settings = get_settings()
@@ -114,3 +115,19 @@ async def root() -> dict:
         "detect_quality_abnormal": "/detect_quality_abnormal",
         "detect_occlusion": "/detect_occlusion",
     }
+
+
+install_operator_runtime(
+    app,
+    operator_code="screen_det",
+    capabilities=["detect_all"],
+    default_port=8880,
+    registration_enabled=settings.operator_deployment.platform.registration_enabled,
+    control_service_url=settings.operator_deployment.platform.control_service_url,
+    heartbeat_interval_seconds=(
+        settings.operator_deployment.platform.heartbeat_interval_seconds
+    ),
+    max_concurrent_requests=(
+        settings.operator_deployment.platform.max_concurrent_requests
+    ),
+)

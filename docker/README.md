@@ -34,7 +34,7 @@ cleanup_after_load = true
 
 ```bash
 docker build -f docker/Dockerfile \
-  -t jy-algorithm-app-screen-det-server:protected .
+  -t screen_det:protected .
 ```
 
 最终镜像使用Cython编译业务模块，不包含明文模型、加密模型、密钥、requirements、Dockerfile和构建脚本。
@@ -48,7 +48,7 @@ docker run -d \
   -p 8880:8880 \
   -v "$PWD/config.toml:/app/config.toml:ro" \
   -v "$PWD/docker/models-encrypted:/run/screen-det/models-encrypted:ro" \
-  jy-algorithm-app-screen-det-server:tag
+  screen_det:tag
 ```
 
 `/health`只有在`screen.pt`和`occlusion.pt`都加载并预热后才返回ready。ready后可以删除宿主机`docker/models-encrypted/`中的密文和密钥，当前容器继续使用内存模型推理。
