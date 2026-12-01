@@ -28,3 +28,6 @@ README.md
 .dockerignore
 wheel/*.whl
 !wheel/algorithm_operator_registry_client-0.2.0-py3-none-any.whl
+
+# Git 子模块的 .git 是指向元数据的文件。
+.git
