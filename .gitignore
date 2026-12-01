@@ -67,3 +67,6 @@ docker/models-encrypted/*
 /test/error_img/
 /test/ok_img/
 /test/tilt_img/
+
+# 由调度平台构建并暂存的 registry wheel。
+/wheel/*.whl
